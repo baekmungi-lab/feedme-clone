@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/theme-toggle";
 import { UrlToMarkdown } from "@/components/url-to-markdown";
 
 export default function Home() {
@@ -13,6 +14,7 @@ export default function Home() {
           </span>
           URL → Markdown
         </p>
+        <ThemeToggle />
       </header>
       <main>
         <UrlToMarkdown />
