@@ -124,6 +124,20 @@ test("변환 중에는 로딩 상태를 보이고 다시 실행할 수 없다", 
   ).toBeInTheDocument();
 });
 
+test("변환 중에 입력창을 고쳐 써도 결과가 도착하며 그 입력을 덮어쓰지 않는다", async () => {
+  let resolve!: (r: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (resolve = r))));
+  const { user, input } = setup();
+
+  await user.type(input, "stephango.com/saw{Enter}");
+  await user.clear(input);
+  await user.type(input, "example.com/next");
+  await act(async () => resolve(new Response(JSON.stringify(ARTICLE))));
+  await screen.findByRole("heading", { level: 1, name: ARTICLE.title });
+
+  expect(input).toHaveValue("example.com/next");
+});
+
 test("지우기는 입력, 결과, 직접 입력 문장을 비우고 프롬프트 선택은 유지한다", async () => {
   const { user, input } = await convertArticle();
   await user.click(screen.getByRole("button", { name: "직접 입력" }));

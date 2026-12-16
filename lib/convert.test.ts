@@ -27,6 +27,19 @@ const ARTICLE_HTML = `<!doctype html>
 
 const PUBLIC_IP = "93.184.215.14";
 
+// "톱을 쓰되 톱을 두려워하라" in EUC-KR (from `iconv -t EUC-KR`).
+const KOREAN_TITLE_EUC_KR = [
+  0xc5, 0xe9, 0xc0, 0xbb, 0x20, 0xbe, 0xb2, 0xb5, 0xc7, 0x20, 0xc5, 0xe9, 0xc0,
+  0xbb, 0x20, 0xb5, 0xce, 0xb7, 0xc1, 0xbf, 0xf6, 0xc7, 0xcf, 0xb6, 0xf3,
+];
+
+/** Encodes ASCII text as-is and the one Korean title as EUC-KR bytes. */
+function encodeEucKr(html: string): Uint8Array<ArrayBuffer> {
+  const [before, after] = html.split("톱을 쓰되 톱을 두려워하라");
+  const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+  return new Uint8Array([...ascii(before), ...KOREAN_TITLE_EUC_KR, ...ascii(after)]);
+}
+
 function htmlResponse(body: string, init: ResponseInit = {}) {
   return new Response(body, {
     status: 200,
@@ -112,6 +125,9 @@ describe("convertUrl", () => {
     "http://[::1]/",
     "http://[::ffff:127.0.0.1]/",
     "http://[::ffff:c0a8:1]/",
+    "http://[::127.0.0.1]/",
+    "http://[64:ff9b::7f00:1]/",
+    "http://[2002:7f00:1::]/",
     "http://0.0.0.0/",
   ])("내부 주소 %s는 가져오지 않는다", async (input) => {
     const d = deps({ lookup: vi.fn(async () => ["127.0.0.1"]) });
@@ -162,6 +178,44 @@ describe("convertUrl", () => {
       "https://stephango.com/saw",
       expect.anything()
     );
+  });
+
+  test("리다이렉트된 페이지의 상대 링크는 최종 주소를 기준으로 푼다", async () => {
+    const html = ARTICLE_HTML.replace(
+      "</article>",
+      '<p>See <a href="notes.html">the notes</a> for details on every cut you make.</p></article>'
+    );
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: "https://blog.example.com/2026/saw/" },
+        })
+      )
+      .mockResolvedValueOnce(htmlResponse(html));
+    const result = await convertUrl("https://short.example/abc", deps({ fetch }));
+
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.markdown).toContain(
+      "[the notes](https://blog.example.com/2026/saw/notes.html)"
+    );
+  });
+
+  test.each([
+    ["content-type 헤더", { "content-type": "text/html; charset=euc-kr" }, "<meta charset=utf-8>"],
+    ["meta charset", { "content-type": "text/html" }, '<meta http-equiv="Content-Type" content="text/html; charset=euc-kr">'],
+  ])("%s의 문자 인코딩(EUC-KR)으로 본문을 읽는다", async (_, headers, meta) => {
+    const html = ARTICLE_HTML.replace("<head>", `<head>${meta}`).replace(
+      "<title>Use the saw, fear the saw — Steph Ango</title>",
+      "<title>톱을 쓰되 톱을 두려워하라</title>"
+    ).replace('<meta property="og:title" content="Use the saw, fear the saw">', "");
+    // EUC-KR bytes for the Korean title, ASCII elsewhere.
+    const encoded = encodeEucKr(html);
+    const fetch = vi.fn(async () => new Response(encoded, { headers }));
+    const result = await convertUrl("https://news.example.kr/1", deps({ fetch }));
+
+    expect(result).toMatchObject({ ok: true, title: "톱을 쓰되 톱을 두려워하라" });
   });
 
   test("HTML이 아닌 응답은 not_html로 처리한다", async () => {

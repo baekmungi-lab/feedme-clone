@@ -150,7 +150,6 @@ export function UrlToMarkdown() {
     }
     // A clear or a newer conversion makes this response stale.
     if (id !== requestId.current) return;
-    if (next.status === "done") setUrl(next.article.url);
     setView(next);
   }
 
