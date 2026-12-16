@@ -381,7 +381,11 @@ function Result({
               }}
             >
               {PROMPTS.map((item) => (
-                <ToggleGroupItem key={item.value} value={item.value}>
+                <ToggleGroupItem
+                  key={item.value}
+                  value={item.value}
+                  className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
                   {item.label}
                 </ToggleGroupItem>
               ))}
