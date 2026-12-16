@@ -14,6 +14,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 경로, 명령어, 식별자, 라이브러리 이름, 로그 인용은 원문을 유지한다.
 
+# 결정 기록
+
+UI 구성, 의존성 버전, 스킬 설치, Markdown 변환·내보내기처럼 이미 정한 결정은 `docs/decisions/README.md`에서 주제를 찾아 해당 파일만 읽는다.
+
 # 프로젝트 스킬 설치 방식
 
 - `.claude/skills/<name>`과 `.agents/skills/<name>`은 symlink 없이 실제 디렉터리 복사본으로 둔다. Git for Windows는 기본 설정에서 symlink를 경로 한 줄짜리 텍스트 파일로 받아 와서 Claude Code가 스킬을 읽지 못한다.
