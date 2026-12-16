@@ -61,6 +61,10 @@ describe("normalizeUrl", () => {
     expect(normalizeUrl("  stephango.com/saw ")).toBe("https://stephango.com/saw");
   });
 
+  test("포트가 붙은 주소의 호스트를 스킴으로 오인하지 않는다", () => {
+    expect(normalizeUrl("example.com:8080/a")).toBe("https://example.com:8080/a");
+  });
+
   test("이미 스킴이 있으면 앞뒤 공백만 지운다", () => {
     expect(normalizeUrl(" http://example.com/a ")).toBe("http://example.com/a");
   });

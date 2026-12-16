@@ -33,7 +33,8 @@ class ConvertError extends Error {
 
 export function normalizeUrl(input: string): string {
   const trimmed = input.trim();
-  return /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  // "host:8080" is a port, not a scheme.
+  return /^[a-z][a-z\d+.-]*:(?!\d)/i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 export async function convertUrl(
