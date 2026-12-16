@@ -1,0 +1,693 @@
+<!--
+  prototype shell: the review chrome every prototype starts from.
+
+  Keep this comment in the prototype you grow from here: it is the contract,
+  and later turns work from that file rather than from this one.
+
+  Contract (extend product screens; keep the review shell):
+  - Product:  .sh-stage contains only end-user product UI. Keep review notes,
+               rationale, instructions, and approval controls in conversation.
+  - Screens:  <section data-screen="slug" data-title="Label"> inside .sh-stage.
+               The selector, arrow keys, and #hash routing build themselves.
+               Use one option per product destination or distinct surface,
+               named by its product role. Keep baselines, variants, comparison
+               labels, steps, indexes, and progress out of names and states.
+               Links may use href="#slug".
+  - States:   "Default" is automatic. A screen declares only representative
+               presets in data-states="Empty,Error". Use natural, screen-specific
+               names. Reserve presets for important multi-step results, forced
+               data or errors, or materially different structure; keep one-click
+               and transient states as interactions. Use data-when="Empty" on
+               preset-only elements. Call prototypeShell.setState("Name") on
+               entry and setState("Default") on exit, including when repeated
+               actions cross a preset condition.
+  - Viewport: "vp (m)" cycles full / 390 / 768. The 390 preset is a
+               fixed-height, internally scrolling phone frame. Start a
+               mobile-first prototype by adding class="sh-vp-390" to <body>
+               (or a bootstrap classList.add before the chrome script runs).
+  - Pinning:  keep in-frame bars (tab bars, CTAs) inside the phone with
+               position: sticky; position: fixed pins to the browser window.
+  - Tokens:   replace the project-tokens block with project tokens copied
+               verbatim. Map differing names to --background, --foreground, and
+               --font afterwards; replace network fonts with a system stack and
+               note that substitution. Without a design system, keep this
+               palette as the finished style. When the project ships dark
+               tokens, copy them under .sh-theme-dark, which the shell sets
+               on both the root element and body, so :root.sh-theme-dark and
+               body.sh-theme-dark work too. A .dark class or a
+               prefers-color-scheme media query copied verbatim would follow
+               the reviewer's system instead of the toggle.
+  - Theme:    the light / dark switch (t) changes the product surface only.
+               It appears only when a .sh-theme-dark rule declares dark tokens,
+               so a prototype without them carries no theme control. Prototypes
+               always load light; the review bar keeps its own dark styling in
+               both themes so it still reads as chrome.
+  - Placeholders: .wf-pic stands in for pictures the prototype has no real
+               files for. Use real text everywhere text belongs.
+
+  - Chrome:   Keep exactly the screen selector, selected-screen state selector,
+               viewport cycle, and theme toggle.
+
+  Self-contained by design: no build, no framework, no network.
+-->
+<meta charset="utf-8">
+<title>URL → Markdown · 저장한 글 prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ── project tokens: the project's own, or this minimal set as-is ── */
+  :root {
+    --background: oklch(1 0 0); --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0); --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0); --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0); --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0); --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0); --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0); --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0); --input: oklch(0.922 0 0); --ring: oklch(0.708 0 0);
+    --radius: 0.625rem;
+    /* Inter (next/font, network) replaced with a system stack */
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .sh-theme-dark {
+    --background: oklch(0.145 0 0); --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0); --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0); --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0); --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0); --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0); --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0); --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%); --input: oklch(1 0 0 / 15%); --ring: oklch(0.556 0 0);
+  }
+
+  /* ── review chrome (sh-*): keep; extend product styles elsewhere ── */
+  * { box-sizing: border-box }
+  body {
+    margin: 0; padding: 0 0 40px;
+    background: var(--background, #f6f6f6); color: var(--foreground, #3a3a3a);
+    font-family: var(--font, system-ui, sans-serif);
+  }
+  .sh-bar {
+    position: sticky; top: 0; z-index: 999;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 12px; background: #191a1c; color: #d7d7d7;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-bar b, .sh-control-label { color: #8a8f98; font-weight: 500 }
+  .sh-control { display: inline-flex; gap: 5px; align-items: center }
+  .sh-bar button {
+    border: 1px solid #3a3d42; background: none; color: inherit;
+    font: inherit; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  }
+  .sh-bar select {
+    width: 170px; border: 1px solid #3a3d42; background: #232428; color: inherit;
+    font: inherit; padding: 3px 28px 3px 9px; border-radius: 7px; cursor: pointer;
+    color-scheme: dark;
+  }
+  #sh-screen { width: 190px }
+  .sh-bar button.on { background: #d7d7d7; color: #191a1c; border-color: #d7d7d7 }
+  .sh-theme { display: inline-flex; border: 1px solid #3a3d42; border-radius: 99px; overflow: hidden }
+  .sh-theme button { border: 0; border-radius: 0; padding: 2px 10px }
+  .sh-spacer { flex: 1 }
+  .sh-stage { max-width: 960px; margin: 0 auto; padding: 12px 16px 0 }
+  [hidden] { display: none !important }
+
+  /* viewport presets */
+  .sh-vp-390 .sh-stage {
+    max-width: 390px; background: var(--background, #f6f6f6);
+    border: 10px solid #191a1c; border-radius: 28px;
+    padding: 16px 12px; height: min(844px, calc(100dvh - 52px));
+    overflow-y: auto; margin-top: 12px;
+  }
+  .sh-vp-768 .sh-stage {
+    max-width: 768px; border: 1px solid #c4c4c4; border-radius: 12px;
+    padding: 16px; margin-top: 12px;
+  }
+
+  /* placeholders */
+  .wf-pic  { border-radius: 4px; background:
+             repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f2f2f2 6px, #f2f2f2 12px) }
+  .sh-theme-dark .wf-pic { background: repeating-linear-gradient(45deg,
+             color-mix(in srgb, var(--foreground) 16%, transparent) 0 6px,
+             color-mix(in srgb, var(--foreground) 8%, transparent) 6px 12px) }
+
+  /* ── product styles: semantic tokens only ── */
+  .sh-stage { color: var(--foreground); font-size: 14px; line-height: 1.6 }
+  .sh-theme-dark body, body.sh-theme-dark { background: var(--background) }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-bottom: 24px }
+  .app-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px }
+  .brand-mark { width: 26px; height: 26px; border-radius: calc(var(--radius) * .8); background: var(--primary); color: var(--primary-foreground);
+    display: grid; place-items: center; font: 600 12px/1 var(--mono) }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px;
+    border-radius: calc(var(--radius) * .8); border: 1px solid transparent; font: inherit; font-size: 14px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; background: var(--primary); color: var(--primary-foreground) }
+  .btn:hover { opacity: .88 }
+  .btn:disabled { opacity: .5; pointer-events: none }
+  .btn.outline { background: var(--background); color: var(--foreground); border-color: var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / .04) }
+  .btn.outline:hover { background: var(--muted); opacity: 1 }
+  .btn.ghost { background: transparent; color: var(--foreground) }
+  .btn.ghost:hover { background: var(--muted); opacity: 1 }
+  .btn.icon { width: 36px; padding: 0 }
+  .btn.block { width: 100% }
+  .btn svg { width: 16px; height: 16px; flex: none }
+  .input-group { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; height: 40px; padding: 0 4px 0 12px;
+    border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: var(--background) }
+  .input-group:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent) }
+  .input-group input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; height: 100% }
+  .input-group input::placeholder, textarea::placeholder { color: var(--muted-foreground) }
+  .url-row { display: flex; gap: 8px; align-items: center }
+  .url-row .btn { height: 40px; padding: 0 16px }
+  .card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--card-foreground) }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start }
+  .side { position: sticky; top: 52px; display: grid; gap: 12px }
+  .panel { padding: 16px; display: grid; gap: 10px }
+  .panel-title { font-size: 13px; font-weight: 600; margin: 0 }
+  .panel-desc { font-size: 12px; color: var(--muted-foreground); margin: -6px 0 0 }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px }
+  .chip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--background);
+    color: var(--foreground); font: inherit; font-size: 13px; cursor: pointer }
+  .chip:hover { background: var(--muted) }
+  .chip[aria-checked=true] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground) }
+  textarea.field { width: 100%; min-height: 72px; resize: vertical; padding: 8px 12px; border-radius: calc(var(--radius) * .8);
+    border: 1px solid var(--input); background: var(--background); color: var(--foreground); font: inherit; font-size: 13px }
+  textarea.field:focus { outline: 0; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent) }
+  .note { font-size: 12px; color: var(--muted-foreground); margin: 0; display: flex; gap: 6px; align-items: flex-start }
+  .note.ok { color: var(--foreground) }
+  .note svg { width: 14px; height: 14px; flex: none; margin-top: 2px }
+  .doc { padding: 28px 32px }
+  .doc-head { padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border) }
+  .doc-site { font-size: 12px; color: var(--muted-foreground); display: flex; gap: 6px; align-items: center; margin: 0 0 6px; overflow-wrap: anywhere }
+  .doc-title { font-size: 24px; line-height: 1.3; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere }
+  .doc-author { margin: 8px 0 0; color: var(--muted-foreground); font-size: 13px }
+  .md { font-size: 15px; line-height: 1.75 }
+  .md h2 { font-size: 18px; margin: 28px 0 8px; line-height: 1.4 }
+  .md p { margin: 0 0 14px }
+  .md ul, .md ol { margin: 0 0 14px; padding-left: 22px }
+  .md li { margin: 4px 0 }
+  .md a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px }
+  .md code { font-family: var(--mono); font-size: 13px; background: var(--muted); padding: 1px 5px; border-radius: 4px }
+  .md pre { background: var(--muted); padding: 14px 16px; border-radius: calc(var(--radius) * .8); overflow-x: auto; margin: 0 0 14px }
+  .md pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.6 }
+  .md blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid var(--border); color: var(--muted-foreground) }
+  .empty { padding: 56px 24px; text-align: center; display: grid; justify-items: center; gap: 8px; border-style: dashed }
+  .empty-icon { width: 44px; height: 44px; border-radius: var(--radius); background: var(--muted); display: grid; place-items: center }
+  .empty-icon svg { width: 20px; height: 20px }
+  .empty h2 { font-size: 16px; margin: 4px 0 0 }
+  .empty p { margin: 0; color: var(--muted-foreground); max-width: 380px }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px }
+  .alert { display: grid; grid-template-columns: 18px 1fr; gap: 2px 10px; padding: 14px 16px; border-radius: var(--radius);
+    border: 1px solid color-mix(in oklch, var(--destructive) 35%, transparent); color: var(--destructive); background: var(--card) }
+  .alert svg { width: 18px; height: 18px; margin-top: 1px }
+  .alert-title { font-weight: 600 }
+  .alert-desc { grid-column: 2; color: color-mix(in oklch, var(--destructive) 80%, var(--foreground)); font-size: 13px }
+  .skel { background: var(--muted); border-radius: 6px; animation: pulse 1.4s ease-in-out infinite }
+  @keyframes pulse { 50% { opacity: .55 } }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center;
+    padding: 10px 14px; border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground);
+    border: 1px solid var(--border); box-shadow: 0 8px 24px rgb(0 0 0 / .12); font-size: 13px; max-width: calc(100% - 32px) }
+  .toast svg { width: 16px; height: 16px; flex: none }
+  .sh-vp-390 .toast { position: sticky; bottom: 8px; left: auto; transform: none; margin: 12px auto 0; width: fit-content }
+  /* responsive: side panels move above the result */
+  .sh-vp-390 .layout, .sh-vp-768 .layout { grid-template-columns: minmax(0, 1fr) }
+  .sh-vp-390 .side, .sh-vp-768 .side { position: static; order: -1 }
+  .sh-vp-768 .side { grid-template-columns: 1fr 1fr; align-items: start }
+  .sh-vp-390 .doc { padding: 20px 16px }
+  .sh-vp-390 .doc-title { font-size: 20px }
+  .sh-vp-390 .url-row .btn.convert { padding: 0 12px }
+  .sh-vp-390 .empty { padding: 36px 16px }
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: minmax(0, 1fr) } .side { position: static; order: -1 } .doc { padding: 20px 16px }
+  }
+  /* ── saved articles ── */
+  a.btn { text-decoration: none }
+  .nav { display: flex; align-items: center; gap: 2px }
+  .nav .btn { height: 32px; padding: 0 10px; font-size: 13px }
+  .nav .btn[aria-current=page] { background: var(--muted) }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+  .page-title { font-size: 20px; margin: 0; letter-spacing: -0.01em }
+  .page-sub { margin: 2px 0 0; color: var(--muted-foreground); font-size: 13px }
+  .list { display: grid }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--border) }
+  .row:first-child { border-top: 0 }
+  .row:hover { background: color-mix(in oklch, var(--muted) 60%, transparent) }
+  .row-title { font-weight: 600; font-size: 15px; color: var(--foreground); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+  .row-title:hover { text-decoration: underline; text-underline-offset: 3px }
+  .row-meta { margin: 4px 0 0; color: var(--muted-foreground); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 10px }
+  .row-meta span:not(:last-child)::after { content: "·"; margin-left: 10px; color: var(--muted-foreground); opacity: .5 }
+  .btn.danger { color: var(--destructive) }
+  .btn.danger:hover { background: color-mix(in oklch, var(--destructive) 10%, transparent) }
+  .btn.solid-danger { background: var(--destructive); color: oklch(0.985 0 0) }
+  .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); text-decoration: none; font-size: 13px }
+  .back:hover { color: var(--foreground) }
+  .back svg { width: 14px; height: 14px }
+  .saved-note { font-size: 12px; color: var(--muted-foreground); margin: 0 }
+  .overlay { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px }
+  .sh-vp-390 .overlay { position: sticky; inset: auto; top: 0; height: 100%; margin: -16px -12px; }
+  .dialog { width: min(420px, 100%); padding: 20px; display: grid; gap: 8px; box-shadow: 0 16px 40px rgb(0 0 0 / .2) }
+  .dialog h2 { margin: 0; font-size: 16px }
+  .dialog p { margin: 0; color: var(--muted-foreground); font-size: 13.5px; overflow-wrap: anywhere }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px }
+  .auth { max-width: 380px; margin: 24px auto 0; width: 100% }
+  .auth .panel { padding: 24px; gap: 14px }
+  .auth h1 { font-size: 18px; margin: 0 }
+  .field-label { font-size: 13px; font-weight: 500; display: grid; gap: 6px }
+  .text-input { height: 36px; padding: 0 10px; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: var(--background); color: var(--foreground); font: inherit }
+  .info { display: grid; grid-template-columns: 16px 1fr; gap: 8px; padding: 10px 12px; border-radius: calc(var(--radius) * .8); background: var(--muted); font-size: 13px }
+  .info svg { width: 16px; height: 16px; margin-top: 2px }
+  .toast a { color: inherit; font-weight: 600; text-underline-offset: 3px }
+  .sh-vp-390 .nav .btn { padding: 0 8px }
+  .sh-vp-390 .brand-name { display: none }
+  .sh-vp-390 .row { padding: 12px }
+</style>
+
+<header class="sh-bar">
+  <b>proto</b>
+  <label class="sh-control"><span class="sh-control-label">screen</span><select id="sh-screen"></select></label>
+  <span class="sh-spacer"></span>
+  <label class="sh-control"><span class="sh-control-label">state</span><select id="sh-state"></select></label>
+  <button id="sh-vp">vp: full (m)</button>
+  <div class="sh-theme" id="sh-theme" role="group" aria-label="theme (t)" hidden>
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+  </div>
+</header>
+
+<template id="t-header">
+  <header class="app-header" data-component="new:SiteHeader">
+    <a class="brand" href="#convert" style="color:inherit;text-decoration:none"><span class="brand-mark">M↓</span><span class="brand-name">URL → Markdown</span></a>
+    <nav class="nav" aria-label="계정">
+      <a class="btn ghost" href="#saved" data-auth="in" data-nav="saved" data-component="Button">저장한 글</a>
+      <a class="btn ghost" href="#settings-none" onclick="return false" data-auth="in" data-component="Button">설정</a>
+      <button class="btn ghost" data-auth="in" data-act="logout" data-component="Button">로그아웃</button>
+      <a class="btn ghost" href="#login" data-auth="out" data-component="Button">로그인</a>
+      <button class="btn ghost icon" data-act="dark" aria-label="다크모드 전환" data-component="Button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+    </nav>
+  </header>
+</template>
+
+<template id="t-article">
+  <article class="card doc" data-component="Card">
+    <header class="doc-head">
+      <p class="doc-site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><span data-f="site"></span></p>
+      <h1 class="doc-title" data-f="title"></h1>
+      <p class="doc-author" data-f="authorline">저자 <span data-f="author"></span></p>
+    </header>
+    <div class="md" data-f="body"></div>
+  </article>
+</template>
+
+<template id="t-llm">
+  <section class="card panel" data-component="Card">
+    <h2 class="panel-title">LLM으로 보내기</h2>
+    <p class="panel-desc">프롬프트를 고르면 본문 앞에 붙여서 넘깁니다.</p>
+    <div class="chips" role="radiogroup" aria-label="프롬프트" data-component="ToggleGroup">
+      <button class="chip" role="radio" aria-checked="true">없음</button>
+      <button class="chip" role="radio" aria-checked="false">요약해줘</button>
+      <button class="chip" role="radio" aria-checked="false">한국어로 번역해줘</button>
+      <button class="chip" role="radio" aria-checked="false">쉽게 설명해줘</button>
+      <button class="chip" role="radio" aria-checked="false">직접 입력</button>
+    </div>
+    <button class="btn block" data-component="Button">ChatGPT로 열기</button>
+    <button class="btn block" data-component="Button">Claude로 열기</button>
+  </section>
+</template>
+
+<main class="sh-stage">
+  <!-- 변환 결과 -->
+  <section data-screen="convert" data-title="변환 결과" data-states="로그아웃,이미 저장한 글">
+    <div class="app">
+      <div data-slot="header"></div>
+      <form class="url-row" onsubmit="return false" data-component="new:UrlForm">
+        <label class="input-group" data-component="InputGroup">
+          <span style="color:var(--muted-foreground);display:flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+          <input id="c-url" type="text" aria-label="웹 페이지 URL" value="https://blog.example.dev/posts/react-server-components-data-fetching">
+        </label>
+        <button class="btn" data-component="Button">변환</button>
+      </form>
+      <div class="layout">
+        <div data-slot="article" data-article="rsc"></div>
+        <aside class="side" aria-label="내보내기">
+          <section class="card panel" data-component="Card">
+            <h2 class="panel-title">저장</h2>
+            <button class="btn block" id="c-save" data-component="Button"></button>
+            <p class="saved-note" id="c-save-note" hidden></p>
+            <button class="btn outline block" data-component="Button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>복사하기</button>
+            <button class="btn outline block" data-component="Button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>.md 다운로드</button>
+          </section>
+          <div data-slot="llm"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 로그인 -->
+  <section data-screen="login" data-title="로그인">
+    <div class="app">
+      <div data-slot="header"></div>
+      <div class="auth">
+        <form class="card panel" id="l-form" onsubmit="return false" data-component="Card">
+          <h1>로그인</h1>
+          <div class="info" id="l-pending" data-component="Alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span>로그인하면 <b id="l-title"></b> 글을 바로 저장합니다.</span></div>
+          <label class="field-label">이메일<input class="text-input" type="email" value="seoyeon.park@example.com" data-component="Input"></label>
+          <label class="field-label">비밀번호<input class="text-input" type="password" value="password123" data-component="Input"></label>
+          <button class="btn block" id="l-submit" data-component="Button">로그인</button>
+          <p class="saved-note" style="text-align:center">계정이 없나요? <a href="#" id="l-signup" style="color:var(--foreground)">회원가입</a></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 저장한 글 목록 -->
+  <section data-screen="saved" data-title="저장한 글" data-states="비어 있음">
+    <div class="app">
+      <div data-slot="header"></div>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">저장한 글</h1>
+          <p class="page-sub" id="s-count"></p>
+        </div>
+      </div>
+      <div class="card list" id="s-list" data-when="Default" data-component="Card"></div>
+      <div class="card empty" data-when="비어 있음" data-component="Empty">
+        <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg></div>
+        <h2>아직 저장한 글이 없습니다</h2>
+        <p>글을 변환한 뒤 저장하면 여기에서 다시 볼 수 있어요.</p>
+        <a class="btn" href="#convert" style="margin-top:8px;text-decoration:none" data-component="Button">글 변환하러 가기</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 글 보기 -->
+  <section data-screen="article" data-title="저장한 글 보기" data-states="찾을 수 없음">
+    <div class="app">
+      <div data-slot="header"></div>
+      <a class="back" href="#saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>저장한 글</a>
+      <div class="layout" data-when="Default">
+        <div data-slot="article" id="a-article"></div>
+        <aside class="side" aria-label="내보내기">
+          <section class="card panel" data-component="Card">
+            <h2 class="panel-title">저장</h2>
+            <p class="saved-note" id="a-saved"></p>
+            <button class="btn outline block" data-component="Button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>복사하기</button>
+            <button class="btn outline block" data-component="Button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>.md 다운로드</button>
+            <a class="btn outline block" id="a-source" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none" data-component="Button">원문 열기</a>
+            <button class="btn ghost danger block" id="a-delete" data-component="Button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>삭제</button>
+          </section>
+          <div data-slot="llm"></div>
+        </aside>
+      </div>
+      <div class="card empty" data-when="찾을 수 없음" data-component="Empty">
+        <h2>글을 찾을 수 없습니다</h2>
+        <p>삭제했거나 다른 계정에서 저장한 글입니다.</p>
+        <a class="btn outline" href="#saved" style="margin-top:8px;text-decoration:none" data-component="Button">저장한 글로 돌아가기</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="overlay" id="dlg" hidden>
+    <div class="card dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" data-component="AlertDialog">
+      <h2 id="dlg-t">이 글을 삭제할까요?</h2>
+      <p id="dlg-d"></p>
+      <div class="dialog-actions">
+        <button class="btn outline" id="dlg-cancel" data-component="Button">취소</button>
+        <button class="btn solid-danger" id="dlg-ok" data-component="Button">삭제</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" hidden data-component="Toast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span id="toast-t"></span></div>
+</main>
+<script>
+  const stage = document.querySelector('.sh-stage');
+  const screens = [...stage.querySelectorAll('[data-screen]')];
+  const screenSelect = document.getElementById('sh-screen');
+  const stateSelect = document.getElementById('sh-state');
+  const vpBtn = document.getElementById('sh-vp');
+  const themeCtl = document.getElementById('sh-theme');
+  const themeBtns = [...themeCtl.querySelectorAll('button')];
+  let current = null;
+  let currentStates = [];
+
+  screens.forEach(s => {
+    const option = document.createElement('option');
+    option.textContent = s.dataset.title || s.dataset.screen;
+    option.value = s.dataset.screen;
+    screenSelect.append(option);
+  });
+  screenSelect.onchange = () => show(screenSelect.value);
+
+  function show(slug) {
+    current = screens.find(s => s.dataset.screen === slug) || screens[0];
+    screens.forEach(s => s.hidden = s !== current);
+    screenSelect.value = current.dataset.screen;
+    history.replaceState(null, '', '#' + current.dataset.screen);
+    buildStates();
+  }
+
+  function buildStates() {
+    const declared = (current.dataset.states || '').split(',').map(x => x.trim()).filter(Boolean);
+    currentStates = ['Default', ...declared.filter(name => name !== 'Default')];
+    stateSelect.innerHTML = '';
+    currentStates.forEach(name => {
+      const option = document.createElement('option');
+      option.textContent = name;
+      option.value = name;
+      stateSelect.append(option);
+    });
+    applyState('Default');
+  }
+
+  function applyState(name) {
+    const active = currentStates.includes(name) ? name : 'Default';
+    current.querySelectorAll('[data-when]').forEach(el => {
+      el.hidden = !el.dataset.when.split(',').map(x => x.trim()).includes(active);
+    });
+    stateSelect.value = active;
+  }
+  stateSelect.onchange = () => applyState(stateSelect.value);
+
+  window.prototypeShell = {
+    showScreen: show,
+    setState: applyState,
+    getScreen: () => current?.dataset.screen,
+    getState: () => stateSelect.value
+  };
+
+  const VPS = ['full', '390', '768'];
+  let vp = VPS.find(v => document.body.classList.contains('sh-vp-' + v)) || 'full';
+  function applyVp() {
+    VPS.forEach(v => document.body.classList.toggle('sh-vp-' + v, v === vp && v !== 'full'));
+    vpBtn.textContent = 'vp: ' + vp + ' (m)';
+    vpBtn.classList.toggle('on', vp !== 'full');
+  }
+  vpBtn.onclick = () => { vp = VPS[(VPS.indexOf(vp) + 1) % VPS.length]; applyVp(); };
+  applyVp();
+
+  const hasDark = [...document.styleSheets].some(sheet => {
+    try {
+      return [...sheet.cssRules].some(rule => (rule.selectorText || '')
+        .split(',').some(part => /\.sh-theme-dark$/.test(part.trim())));
+    } catch { return false }
+  });
+  let dark = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('sh-theme-dark', dark);
+    document.body.classList.toggle('sh-theme-dark', dark);
+    themeBtns.forEach(b => b.classList.toggle('on', (b.dataset.theme === 'dark') === dark));
+  }
+  themeCtl.hidden = !hasDark;
+  themeBtns.forEach(b => b.onclick = () => { dark = b.dataset.theme === 'dark'; applyTheme(); });
+  applyTheme();
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = screens.indexOf(current);
+    if (e.key === 'ArrowRight') show(screens[(i + 1) % screens.length].dataset.screen);
+    if (e.key === 'ArrowLeft') show(screens[(i - 1 + screens.length) % screens.length].dataset.screen);
+    if (e.key === 'm') vpBtn.click();
+    if (e.key === 't' && !themeCtl.hidden) { dark = !dark; applyTheme(); }
+  });
+
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const ICON = {
+    bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  };
+  const ARTICLES = {
+    rsc: { url: 'https://blog.example.dev/posts/react-server-components-data-fetching', site: 'blog.example.dev', author: '박서연',
+      title: 'React 서버 컴포넌트에서 데이터를 가져오는 다섯 가지 패턴과 각각의 함정',
+      body: '<p>서버 컴포넌트가 기본값이 된 뒤로, "데이터는 어디서 가져와야 하나요?"라는 질문을 가장 많이 받습니다. 실제 프로젝트에서 반복해서 쓰게 되는 패턴은 다섯 가지 정도로 좁혀집니다.</p><h2>1. 컴포넌트 안에서 바로 await 하기</h2><p>가장 단순한 방법입니다. 서버 컴포넌트는 <code>async</code> 함수가 될 수 있으므로, 필요한 곳에서 바로 데이터를 기다리면 됩니다.</p><p>다만 같은 트리 안에서 순서대로 await를 쓰면 요청이 직렬로 실행됩니다. 1.2초짜리 요청 두 개가 2.4초가 되는 식입니다.</p><h2>2. Promise.all로 병렬 요청</h2><ul><li>서로 의존하지 않는 요청은 한 번에 시작합니다.</li><li>부분 실패를 허용하려면 <code>Promise.allSettled</code>를 씁니다.</li></ul>' },
+    energy: { url: 'https://news.example.kr/article/2026/12/15/ai-energy', site: 'news.example.kr', author: '',
+      title: '데이터센터 전력 수요, 3년 안에 두 배로… "AI가 전력망 계획을 바꾼다"',
+      body: '<p>국내 데이터센터의 전력 수요가 2029년까지 지금의 두 배 수준인 약 12.4GW로 늘어날 것이라는 전망이 나왔다.</p><h2>수도권 집중이 가장 큰 변수</h2><p>신규 데이터센터 신청의 70% 이상이 수도권에 몰려 있다. 송전망 증설에는 평균 7～9년이 걸리지만, 데이터센터는 2～3년이면 지어진다.</p>' },
+    saw: { url: 'https://stephango.com/saw', site: 'stephango.com', author: 'Steph Ango', title: 'Use the saw, fear the saw',
+      body: '<p>When I learned to use a table saw, my teacher impressed upon me that the machine wants to cut fingers. Fear the saw!</p><p>Powerful tools can do powerful things. We should not stop making powerful tools because they are dangerous.</p>' },
+    pg: { url: 'https://postgres-notes.example.com/2026/rls-performance-in-practice', site: 'postgres-notes.example.com', author: 'Daniel Kowalczyk',
+      title: 'Row Level Security in practice: why your policies are 40× slower than they need to be',
+      body: '<p>Most slow RLS policies share one mistake: calling <code>auth.uid()</code> once per row instead of once per query.</p><h2>Wrap it in a SELECT</h2><p>Writing <code>(select auth.uid())</code> lets the planner cache the value. On a 1.2M-row table this took a typical query from 840 ms to 21 ms.</p>' },
+    habit: { url: 'https://essays.example.org/small-habits', site: 'essays.example.org', author: '김도윤',
+      title: '작은 습관은 왜 결심보다 오래가는가',
+      body: '<p>매일 아침 10분 산책을 3년째 하고 있다. 처음 목표는 하루 만 보였지만, 그 목표는 2주를 넘기지 못했다.</p><p>목표를 줄이자 오히려 오래 갔다. 습관은 의지보다 마찰을 줄이는 쪽에서 만들어진다.</p>' },
+  };
+  const day = d => new Date(d).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const short = d => { const x = new Date(d); return `${x.getFullYear()}. ${x.getMonth() + 1}. ${x.getDate()}.`; };
+  const seed = () => [
+    { key: 'pg', savedAt: '2026-12-16T21:40:00' },
+    { key: 'saw', savedAt: '2026-12-15T09:12:00' },
+    { key: 'habit', savedAt: '2026-12-11T23:05:00' },
+    { key: 'energy', savedAt: '2026-11-28T08:30:00' },
+  ];
+  const S = { signedIn: true, saved: seed(), currentKey: 'pg', pending: false, saving: false, justSaved: false };
+
+  // shared pieces
+  document.querySelectorAll('[data-slot=header]').forEach(s => s.replaceWith($('t-header').content.cloneNode(true)));
+  document.querySelectorAll('[data-slot=llm]').forEach(s => s.replaceWith($('t-llm').content.cloneNode(true)));
+  document.querySelectorAll('[data-slot=article]').forEach(s => { const n = $('t-article').content.firstElementChild.cloneNode(true); n.dataset.article = s.dataset.article || ''; if (s.id) n.id = s.id; s.replaceWith(n); });
+  function fillArticle(el, a) {
+    el.querySelector('[data-f=site]').textContent = a.site;
+    el.querySelector('[data-f=title]').textContent = a.title;
+    el.querySelector('[data-f=author]').textContent = a.author;
+    el.querySelector('[data-f=authorline]').hidden = !a.author;
+    el.querySelector('[data-f=body]').innerHTML = a.body;
+  }
+  document.querySelectorAll('.chips').forEach(g => g.querySelectorAll('.chip').forEach(c => c.onclick = () => g.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-checked', x === c))));
+
+  let toastTimer;
+  function toast(html) { $('toast-t').innerHTML = html; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3000); }
+  const go = slug => { location.hash = slug; };
+  const find = k => S.saved.find(x => x.key === k);
+  function upsert(k) { S.saved = [{ key: k, savedAt: new Date().toISOString() }, ...S.saved.filter(x => x.key !== k)]; }
+
+  // header
+  function renderHeader() {
+    document.querySelectorAll('[data-auth]').forEach(el => el.hidden = (el.dataset.auth === 'in') !== S.signedIn);
+    const scr = prototypeShell.getScreen();
+    document.querySelectorAll('[data-nav=saved]').forEach(el => (scr === 'saved' || scr === 'article') ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current'));
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'logout') { S.signedIn = false; S.justSaved = false; go('convert'); setTimeout(() => prototypeShell.setState('로그아웃'), 0); render(); }
+    if (b.dataset.act === 'dark') document.querySelector('#sh-theme [data-theme=' + (document.body.classList.contains('sh-theme-dark') ? 'light' : 'dark') + ']').click();
+  });
+
+  // convert result
+  const CONVERTED = 'rsc';
+  function renderConvert() {
+    fillArticle(document.querySelector('[data-screen=convert] .doc'), ARTICLES[CONVERTED]);
+    const btn = $('c-save'), note = $('c-save-note'), prev = find(CONVERTED);
+    note.hidden = true; btn.disabled = false; btn.className = 'btn block';
+    if (S.saving) { btn.disabled = true; btn.innerHTML = ICON.bookmark + '저장 중…'; return; }
+    if (S.signedIn && S.justSaved) {
+      btn.className = 'btn outline block'; btn.disabled = true; btn.innerHTML = ICON.check + '저장됨';
+      note.hidden = false; note.innerHTML = '<a href="#saved" style="color:inherit">저장한 글</a>에서 다시 볼 수 있어요.';
+      return;
+    }
+    if (S.signedIn && prev) {
+      btn.className = 'btn outline block'; btn.innerHTML = ICON.refresh + '다시 저장';
+      note.hidden = false; note.textContent = `${day(prev.savedAt)}에 저장한 글입니다. 다시 저장하면 지금 내용으로 바뀝니다.`;
+      return;
+    }
+    btn.innerHTML = ICON.bookmark + '저장';
+  }
+  $('c-save').onclick = () => {
+    if (!S.signedIn) { S.pending = true; go('login'); return; }
+    S.saving = true; renderConvert();
+    setTimeout(() => { S.saving = false; upsert(CONVERTED); S.justSaved = true; renderConvert(); toast('저장했습니다 · <a href="#saved">저장한 글 보기</a>'); }, 650);
+  };
+  $('c-url').addEventListener('input', () => { S.justSaved = false; renderConvert(); });
+
+  // login
+  function renderLogin() {
+    $('l-pending').hidden = !S.pending;
+    $('l-title').textContent = '“' + ARTICLES[CONVERTED].title + '”';
+  }
+  const finishAuth = () => {
+    S.signedIn = true;
+    if (S.pending) { S.pending = false; upsert(CONVERTED); S.justSaved = true; go('convert'); setTimeout(() => { prototypeShell.setState('Default'); render(); toast('로그인하고 이 글을 저장했습니다 · <a href="#saved">저장한 글 보기</a>'); }, 0); }
+    else go('convert');
+  };
+  $('l-submit').onclick = finishAuth;
+  $('l-signup').onclick = e => { e.preventDefault(); finishAuth(); };
+
+  // saved list
+  function renderSaved() {
+    const list = $('s-list');
+    $('s-count').textContent = S.saved.length ? `${S.saved.length}개 · 최근에 저장한 순` : '';
+    if (!S.saved.length && prototypeShell.getState() === 'Default') { prototypeShell.setState('비어 있음'); }
+    list.innerHTML = '';
+    S.saved.forEach(item => {
+      const a = ARTICLES[item.key];
+      const row = document.createElement('div'); row.className = 'row';
+      row.innerHTML = `<div><a class="row-title" href="#article"></a><p class="row-meta"><span></span>${a.author ? '<span></span>' : ''}<span>${short(item.savedAt)} 저장</span></p></div>
+        <button class="btn ghost icon danger" aria-label="삭제" title="삭제" data-component="Button">${ICON.trash}</button>`;
+      row.querySelector('.row-title').textContent = a.title;
+      const spans = row.querySelectorAll('.row-meta span'); spans[0].textContent = a.site; if (a.author) spans[1].textContent = a.author;
+      row.querySelector('.row-title').onclick = () => { S.currentKey = item.key; };
+      row.querySelector('button').onclick = () => confirmDelete(item.key, () => { renderSaved(); });
+      list.append(row);
+    });
+  }
+
+  // article view
+  function renderArticle() {
+    const item = find(S.currentKey);
+    if (!item) { if (prototypeShell.getState() === 'Default') prototypeShell.setState('찾을 수 없음'); return; }
+    const a = ARTICLES[item.key];
+    fillArticle($('a-article'), a);
+    $('a-saved').textContent = `${day(item.savedAt)} 저장`;
+    $('a-source').href = a.url;
+  }
+  $('a-delete').onclick = () => confirmDelete(S.currentKey, () => { go('saved'); });
+
+  // delete confirmation
+  let pendingDelete = null;
+  function confirmDelete(key, after) {
+    pendingDelete = { key, after };
+    $('dlg-d').textContent = `“${ARTICLES[key].title}” 글이 저장한 글에서 사라집니다. 되돌릴 수 없습니다.`;
+    $('dlg').hidden = false; $('dlg-cancel').focus();
+  }
+  $('dlg-cancel').onclick = () => { $('dlg').hidden = true; pendingDelete = null; };
+  $('dlg-ok').onclick = () => {
+    const { key, after } = pendingDelete; $('dlg').hidden = true; pendingDelete = null;
+    S.saved = S.saved.filter(x => x.key !== key);
+    if (key === CONVERTED) S.justSaved = false;
+    after(); setTimeout(() => toast('삭제했습니다'), 60);
+  };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dlg').hidden) $('dlg-cancel').click(); });
+
+  // presets from the review bar
+  $('sh-state').addEventListener('change', e => {
+    const scr = prototypeShell.getScreen(), s = e.target.value;
+    S.saving = false; $('toast').hidden = true;
+    if (scr === 'convert') {
+      S.justSaved = false;
+      if (s === '로그아웃') S.signedIn = false;
+      else { S.signedIn = true; if (s === '이미 저장한 글') { S.saved = [...S.saved.filter(x => x.key !== CONVERTED), { key: CONVERTED, savedAt: '2026-12-02T14:20:00' }].sort((x, y) => y.savedAt.localeCompare(x.savedAt)); } else S.saved = S.saved.filter(x => x.key !== CONVERTED); }
+    }
+    if (scr === 'saved') { S.signedIn = true; if (s === 'Default' && !S.saved.length) S.saved = seed(); }
+    if (scr === 'article' && s === 'Default') { S.signedIn = true; if (!find(S.currentKey)) { if (!S.saved.length) S.saved = seed(); S.currentKey = S.saved[0].key; } }
+    render();
+  });
+
+  function render() {
+    renderHeader();
+    const scr = prototypeShell.getScreen();
+    if (scr === 'convert') renderConvert();
+    if (scr === 'login') renderLogin();
+    if (scr === 'saved') { if (!S.signedIn) S.signedIn = true; renderHeader(); renderSaved(); }
+    if (scr === 'article') { if (!S.signedIn) S.signedIn = true; renderHeader(); renderArticle(); }
+  }
+  // re-render whenever the shell switches screens
+  const mo = new MutationObserver(ms => { if (ms.some(m => !m.target.hidden)) { $("dlg").hidden = true; $("toast").hidden = true; render(); } }); document.querySelectorAll("[data-screen]").forEach(s => mo.observe(s, { attributes: true, attributeFilter: ["hidden"] }));
+  render();
+})();
+</script>
