@@ -128,3 +128,26 @@
     @apply font-sans;
   }
 }
+/* Rendered Markdown body: semantic tokens only */
+@layer components {
+  .markdown {
+    @apply text-[15px] leading-7 break-words text-foreground;
+  }
+  .markdown > :first-child { @apply mt-0; }
+  .markdown h2 { @apply mt-8 mb-2 font-heading text-lg font-semibold leading-snug; }
+  .markdown h3, .markdown h4, .markdown h5, .markdown h6 { @apply mt-6 mb-2 font-heading font-semibold; }
+  .markdown p { @apply mb-4; }
+  .markdown ul { @apply mb-4 list-disc pl-6; }
+  .markdown ol { @apply mb-4 list-decimal pl-6; }
+  .markdown li { @apply my-1; }
+  .markdown a { @apply underline underline-offset-4; }
+  .markdown blockquote { @apply mb-4 border-l-2 border-border pl-4 text-muted-foreground; }
+  .markdown code { @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em]; }
+  .markdown pre { @apply mb-4 overflow-x-auto rounded-lg bg-muted p-4; }
+  .markdown pre code { @apply bg-transparent p-0 text-[13px] leading-6; }
+  .markdown img { @apply my-4 h-auto max-w-full rounded-lg; }
+  .markdown hr { @apply my-8 border-border; }
+  .markdown table { @apply mb-4 block w-full overflow-x-auto text-sm; }
+  .markdown th, .markdown td { @apply border border-border px-3 py-1.5 text-left; }
+  .markdown th { @apply bg-muted font-semibold; }
+}
