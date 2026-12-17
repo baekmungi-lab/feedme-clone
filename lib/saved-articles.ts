@@ -107,7 +107,7 @@ export async function listSavedArticles(client: SupabaseClient) {
 
 export async function getSavedArticle(client: SupabaseClient, id: string) {
   // A malformed id is just an article that does not exist.
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const { data, error } = await client
     .from(TABLE)
     .select("id, url, title, author, markdown, saved_at")

@@ -41,5 +41,6 @@ test("깨진 값이 맡겨져 있으면 없는 것으로 본다", () => {
 test("형식이 맞지 않는 글 id는 조회하지 않고 없는 글로 본다", async () => {
   const from = vi.fn();
   expect(await getSavedArticle({ from } as never, "not-a-uuid")).toBeNull();
+  expect(await getSavedArticle({ from } as never, "-".repeat(36))).toBeNull();
   expect(from).not.toHaveBeenCalled();
 });
