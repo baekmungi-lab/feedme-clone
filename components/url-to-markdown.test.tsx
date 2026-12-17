@@ -5,6 +5,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { UrlToMarkdown } from "@/components/url-to-markdown";
 import { Toaster } from "@/components/ui/toast";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const ARTICLE = {
   ok: true,
   title: "Use the saw, fear the saw",
@@ -49,7 +54,7 @@ function setup() {
   });
   render(
     <Toaster>
-      <UrlToMarkdown />
+      <UrlToMarkdown signedIn={false} />
     </Toaster>
   );
   const input = screen.getByRole("textbox", { name: "웹 페이지 URL" });

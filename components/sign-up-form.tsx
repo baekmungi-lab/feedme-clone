@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PendingSaveNotice, useAuthHref } from "@/components/pending-save-notice";
 import { Label } from "@/components/ui/label";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { createClient } from "@/lib/supabase/client";
@@ -19,6 +20,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const loginHref = useAuthHref("/auth/login");
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +55,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
           <CardDescription>이메일과 비밀번호로 계정을 만듭니다.</CardDescription>
         </CardHeader>
         <CardContent>
+          <PendingSaveNotice lead="가입하면" />
           <form onSubmit={handleSignUp}>
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
@@ -100,7 +103,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
             </div>
             <div className="mt-4 text-center text-sm">
               이미 계정이 있나요?{" "}
-              <Link href="/auth/login" className="underline underline-offset-4">
+              <Link href={loginHref} className="underline underline-offset-4">
                 로그인
               </Link>
             </div>
